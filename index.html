@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#030508">
+    <meta name="description" content="AgentShield audits agentic websites for conformance, adversarial trust risks, and signed receipts.">
+    <title>AgentShield · Trust Operations</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      :root {
+        color-scheme: dark;
+        --obsidian: #030508;
+        --text: #ecfdf5;
+        --muted: #a7c4bb;
+        --emerald: #34d399;
+        --mint: #6ee7b7;
+        --teal: #2dd4bf;
+        --fail: #fb7185;
+        --glass-border: rgba(167, 243, 208, .22);
+      }
+      * { box-sizing: border-box; }
+      body {
+        min-height: 100vh;
+        background:
+          radial-gradient(ellipse at 0% 0%, rgba(16, 185, 129, .55), transparent 34rem),
+          radial-gradient(ellipse at 100% 100%, rgba(14, 165, 164, .5), transparent 38rem),
+          var(--obsidian);
+        color: var(--text);
+        font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+      }
+      body::before {
+        position: fixed;
+        z-index: 0;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(167, 243, 208, .035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(167, 243, 208, .035) 1px, transparent 1px);
+        background-size: 48px 48px;
+        content: "";
+        pointer-events: none;
+      }
+      #starfield {
+        position: fixed;
+        z-index: 1;
+        inset: 0;
+        pointer-events: none;
+      }
+      .star-sparkle, .star-dot {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        pointer-events: none;
+        animation: star-twinkle 2.6s ease-in-out infinite;
+        animation-delay: var(--delay);
+      }
+      .star-sparkle {
+        color: rgba(110, 231, 183, .72);
+        font-size: var(--size);
+        line-height: 1;
+        text-shadow: 0 0 16px rgba(52, 211, 153, .5);
+      }
+      .star-dot {
+        width: var(--size);
+        height: var(--size);
+        border-radius: 50%;
+        background: rgba(167, 243, 208, .78);
+        box-shadow: 0 0 10px rgba(45, 212, 191, .58);
+      }
+      @keyframes star-twinkle {
+        0%, 100% { opacity: .24; transform: scale(.78); }
+        50% { opacity: .92; transform: scale(1.08); }
+      }
+      .font-mono-ui { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace; }
+      .glass {
+        border: 1px solid var(--glass-border);
+        background: linear-gradient(145deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02));
+        box-shadow: 0 20px 60px rgba(0, 0, 0, .42), inset 0 1px rgba(236, 253, 245, .06);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+      }
+      .glass-soft {
+        border: 1px solid var(--glass-border);
+        background: linear-gradient(145deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .02));
+        box-shadow: 0 20px 60px rgba(0, 0, 0, .36), inset 0 1px rgba(236, 253, 245, .05);
+        backdrop-filter: blur(24px);
+        -webkit-backdrop-filter: blur(24px);
+      }
+      .glass.rounded-2xl, .glass-soft.rounded-2xl { border-radius: 22px; }
+      .glass.header-bar, .glass.command-bar, .glass.tab-strip { border-radius: 18px; }
+      .control-bar { border-radius: 18px; }
+      .mint-button { background: linear-gradient(105deg, var(--emerald), var(--teal)); color: #032019; }
+      .mint-button:hover { box-shadow: 0 0 28px rgba(52, 211, 153, .28); filter: brightness(1.08); }
+      .crimson-button { border: 1px solid rgba(251, 113, 133, .55); background: rgba(251, 113, 133, .035); color: var(--fail); }
+      .crimson-button:hover { border-color: rgba(251, 113, 133, .9); background: rgba(251, 113, 133, .1); }
+      .dark-button { border: 1px solid rgba(167, 243, 208, .22); background: rgba(255, 255, 255, .035); color: var(--text); }
+      .dark-button:hover { background: rgba(255, 255, 255, .09); }
+      .tab-button { border: 1px solid transparent; color: var(--muted); transition: .18s ease; }
+      .tab-button[aria-selected="true"] {
+        border-color: rgba(110, 231, 183, .32);
+        background: linear-gradient(135deg, rgba(52, 211, 153, .2), rgba(45, 212, 191, .07));
+        color: var(--mint);
+        box-shadow: inset 0 0 18px rgba(52, 211, 153, .08);
+      }
+      .tab-panel[hidden] { display: none; }
+      .dashboard-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; }
+      .trust-summary-grid { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 22px; }
+      .trust-score-card { min-height: 420px; }
+      .score-ring-wrap { width: 280px; height: 280px; }
+      .trust-score-value { font-size: 72px; line-height: 1; }
+      .trust-status-pill { display: inline-flex; align-items: center; border: 1px solid rgba(52, 211, 153, .38); border-radius: 999px; background: rgba(52, 211, 153, .12); color: var(--mint); }
+      .trust-status-pill.is-fail { border-color: rgba(251, 113, 133, .58); background: rgba(251, 113, 133, .12); color: var(--fail); }
+      .trust-status-pill.is-review { border-color: rgba(45, 212, 191, .4); background: rgba(45, 212, 191, .1); color: var(--teal); }
+      #score-ring { transition: stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1), stroke .35s ease, filter .35s ease; }
+      #score-ring.is-risk { stroke: var(--fail); filter: drop-shadow(0 0 12px rgba(251, 113, 133, .72)); }
+      #score-ring.is-safe { stroke: var(--emerald); filter: drop-shadow(0 0 12px rgba(52, 211, 153, .62)); }
+      #audit-results-panel { border: 1px solid rgba(52, 211, 153, .18); border-radius: 16px; }
+      #audit-results-panel.has-fail { border-color: rgba(251, 113, 133, .48); box-shadow: 0 0 24px rgba(251, 113, 133, .08); }
+      .finding-clean { border: 1px solid rgba(52, 211, 153, .2); border-radius: 14px; background: rgba(52, 211, 153, .08); color: var(--mint); }
+      .finding-card { border: 1px solid rgba(45, 212, 191, .2); border-radius: 14px; background: rgba(45, 212, 191, .055); }
+      .finding-card.is-fail { border-color: rgba(251, 113, 133, .42); background: rgba(251, 113, 133, .09); }
+      .finding-heading { color: var(--teal); }
+      .finding-heading.severity-critical, .finding-heading.severity-high { color: var(--fail); }
+      .finding-message { color: var(--muted); }
+      .finding-source { color: rgba(167, 196, 187, .68); }
+      .topology-label { fill: var(--muted); font: 500 12px "JetBrains Mono", monospace; }
+      .topology-title { fill: var(--text); font: 700 14px "Plus Jakarta Sans", sans-serif; }
+      .topology-edge { stroke: rgba(110, 231, 183, .66); stroke-width: 2; fill: none; }
+      .topology-edge.is-cycle { stroke: var(--fail); stroke-dasharray: 7 6; }
+      .topology-node { fill: rgba(3, 5, 8, .74); stroke: rgba(52, 211, 153, .52); stroke-width: 1.5; }
+      .topology-node-group.is-blocked .topology-node { fill: rgba(251, 113, 133, .1); stroke: rgba(251, 113, 133, .72); }
+      .node-status { fill: var(--emerald); font: 700 9px "JetBrains Mono", monospace; letter-spacing: .08em; }
+      .node-status.is-blocked { fill: var(--fail); }
+      .node-status.is-review { fill: var(--teal); }
+      .topology-type { fill: var(--muted); font: 500 9px "JetBrains Mono", monospace; letter-spacing: .08em; }
+      .event-row { border-left: 1px solid rgba(110, 231, 183, .42); color: var(--muted); }
+      .event-row time { color: var(--teal); }
+      .star-accent { color: var(--mint); text-shadow: 0 0 14px rgba(52, 211, 153, .55); }
+      .assistant-slot [data-ns-slot="agents"] { min-width: 0; }
+      .command-controls { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+      .command-bar input { border-radius: 16px; }
+      .command-bar button { min-height: 52px; border-radius: 999px; }
+      .header-bar { border-radius: 18px; }
+      .topology-layout { display: grid; grid-template-columns: minmax(0, 1fr); }
+      .topology-scroll { min-width: 0; }
+      .event-stream-panel { border-color: rgba(167, 243, 208, .12); }
+      #topology-network-status.is-fail { color: var(--fail); }
+      #topology-network-status.is-pass { color: var(--emerald); }
+      .map-note { border-left: 2px solid rgba(110, 231, 183, .4); padding-left: 9px; }
+      #panel-trust > article, #panel-shopping article, #panel-receipts article, #panel-sdk article { border-radius: 22px; }
+      #topology-svg { display: block; width: 100%; min-width: 650px; height: auto; overflow: visible; }
+      .topology-scroll { overflow-x: auto; }
+      #topology-cycle-list:empty { display: none; }
+      #topology-cycle-list li { border-left: 2px solid var(--fail); color: var(--fail); }
+      .vendor-card { border: 1px solid rgba(52, 211, 153, .28); border-radius: 18px; background: rgba(52, 211, 153, .07); }
+      .vendor-card.is-risk { border-color: rgba(251, 113, 133, .42); background: rgba(251, 113, 133, .08); }
+      .vendor-state { color: var(--emerald); }
+      .vendor-card.is-risk .vendor-state { color: var(--fail); }
+      .vendor-detail { color: var(--muted); }
+      .sdk-copy-status { color: var(--muted); }
+      @media (min-width: 900px) {
+        .command-controls { grid-template-columns: minmax(240px, 1fr) auto auto auto; }
+        .topology-layout { grid-template-columns: minmax(0, 1.55fr) minmax(260px, .7fr); }
+      }
+      @media (min-width: 1180px) {
+        .dashboard-layout { grid-template-columns: minmax(0, 1.65fr) minmax(350px, .8fr); }
+      }
+      @media (max-width: 899px) {
+        .trust-summary-grid { grid-template-columns: minmax(0, 1fr); }
+        .trust-score-card { min-height: 380px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+        .star-sparkle, .star-dot { animation: none !important; }
+      }
+    </style>
+  </head>
+  <body class="overflow-x-hidden antialiased">
+    <div id="starfield" aria-hidden="true">
+      <span class="star-sparkle" style="--x:4%;--y:13%;--size:34px;--delay:0s">✦</span>
+      <span class="star-sparkle" style="--x:91%;--y:9%;--size:44px;--delay:.42s">✦</span>
+      <span class="star-sparkle" style="--x:7%;--y:61%;--size:26px;--delay:.84s">✦</span>
+      <span class="star-sparkle" style="--x:94%;--y:54%;--size:48px;--delay:1.26s">✦</span>
+      <span class="star-sparkle" style="--x:48%;--y:6%;--size:30px;--delay:1.68s">✦</span>
+      <span class="star-sparkle" style="--x:65%;--y:88%;--size:38px;--delay:2.1s">✦</span>
+      <span class="star-dot" style="--x:14%;--y:8%;--size:3px;--delay:.14s"></span>
+      <span class="star-dot" style="--x:25%;--y:19%;--size:4px;--delay:.35s"></span>
+      <span class="star-dot" style="--x:76%;--y:11%;--size:3px;--delay:.56s"></span>
+      <span class="star-dot" style="--x:97%;--y:25%;--size:4px;--delay:.77s"></span>
+      <span class="star-dot" style="--x:3%;--y:37%;--size:3px;--delay:.98s"></span>
+      <span class="star-dot" style="--x:19%;--y:48%;--size:4px;--delay:1.19s"></span>
+      <span class="star-dot" style="--x:86%;--y:40%;--size:3px;--delay:1.4s"></span>
+      <span class="star-dot" style="--x:98%;--y:71%;--size:4px;--delay:1.61s"></span>
+      <span class="star-dot" style="--x:11%;--y:83%;--size:3px;--delay:1.82s"></span>
+      <span class="star-dot" style="--x:38%;--y:93%;--size:4px;--delay:2.03s"></span>
+      <span class="star-dot" style="--x:82%;--y:91%;--size:3px;--delay:2.24s"></span>
+      <span class="star-dot" style="--x:57%;--y:72%;--size:4px;--delay:2.45s"></span>
+    </div>
+
+    <header class="relative z-10 mx-auto max-w-none px-4 pt-7 sm:px-6 lg:px-[72px]">
+      <div class="glass header-bar flex flex-wrap items-center justify-between gap-4 rounded-2xl px-5 py-4 sm:px-7">
+        <div class="flex items-center gap-3">
+          <a class="text-xl font-extrabold tracking-tight text-white sm:text-2xl" href="./">AgentShield</a>
+          <span class="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-emerald-200 sm:text-xs">MVP Spec v0.3</span>
+        </div>
+        <nav aria-label="Published AgentShield files" class="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-emerald-100/80 sm:text-sm">
+          <a class="underline decoration-emerald-400/40 underline-offset-4 transition hover:text-emerald-200" href="./agent-manifest.json">Agent manifest</a>
+          <a class="underline decoration-emerald-400/40 underline-offset-4 transition hover:text-emerald-200" href="./agent_shield.network.json">Agent network JSON</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="relative z-10 mx-auto max-w-none px-4 pb-14 pt-7 sm:px-6 lg:px-[72px]">
+      <section class="mb-7">
+        <div class="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.24em] text-emerald-300/70">
+          <span class="h-1.5 w-1.5 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(46,229,157,.9)]"></span>
+          Live trust operations
+        </div>
+        <h1 class="max-w-4xl text-3xl font-extrabold leading-tight tracking-[-.04em] text-white sm:text-[38px]">Live Browser Conformance &amp; Security Inspector</h1>
+        <p class="mt-4 max-w-3xl text-sm leading-6 text-emerald-50/60 sm:text-base">Browser-native inspection for published agent networks, adversarial instructions, delegation cycles, and tamper-evident audit receipts.</p>
+      </section>
+
+      <section aria-label="Audit command bar" class="glass command-bar mb-[22px] rounded-2xl p-3 sm:p-4">
+        <div class="command-controls">
+          <label class="sr-only" for="audit-url-input">Agentic website URL</label>
+          <input id="audit-url-input" type="url" value="" autocomplete="url" placeholder="https://example.org or https://example.org/network_name" class="h-[52px] min-w-0 rounded-xl border border-emerald-100/10 bg-black/30 px-4 font-mono-ui text-xs text-emerald-50 outline-none transition placeholder:text-emerald-50/25 focus:border-emerald-300/40 focus:ring-2 focus:ring-emerald-300/15">
+          <button id="btn-run-audit" type="button" class="mint-button h-[52px] rounded-full px-5 text-xs font-extrabold transition focus:outline-none focus:ring-2 focus:ring-emerald-200/70">Run audit</button>
+          <button id="btn-demo-rogue" type="button" class="crimson-button h-[52px] rounded-full px-5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-rose-300/50">Run rogue demo</button>
+          <button id="btn-copy-receipt" type="button" class="dark-button h-[52px] rounded-full px-5 text-xs font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-300/40">Copy receipt</button>
+        </div>
+        <p id="dashboard-status" role="status" class="mt-3 px-2 font-mono-ui text-[10px] text-emerald-100/45">Initializing local trust checks…</p>
+      </section>
+
+      <div class="dashboard-layout items-start">
+        <section aria-label="AgentShield tools" class="min-w-0">
+          <nav role="tablist" aria-label="AgentShield product tools" class="glass tab-strip mb-[22px] flex flex-wrap gap-1.5 rounded-2xl p-2">
+            <button id="tab-trust" class="tab-button rounded-xl px-4 py-2.5 text-xs font-bold" type="button" role="tab" aria-selected="true" aria-controls="panel-trust" tabindex="0" data-tab="trust">Trust Inspector</button>
+            <button id="tab-shopping" class="tab-button rounded-xl px-4 py-2.5 text-xs font-bold" type="button" role="tab" aria-selected="false" aria-controls="panel-shopping" tabindex="-1" data-tab="shopping">Safe Shopping</button>
+            <button id="tab-receipts" class="tab-button rounded-xl px-4 py-2.5 text-xs font-bold" type="button" role="tab" aria-selected="false" aria-controls="panel-receipts" tabindex="-1" data-tab="receipts">Receipt Vault</button>
+            <button id="tab-sdk" class="tab-button rounded-xl px-4 py-2.5 text-xs font-bold" type="button" role="tab" aria-selected="false" aria-controls="panel-sdk" tabindex="-1" data-tab="sdk">Developer SDK</button>
+          </nav>
+
+          <section id="panel-trust" class="tab-panel space-y-5" role="tabpanel" aria-labelledby="tab-trust">
+            <div class="trust-summary-grid">
+              <article class="glass trust-score-card flex flex-col items-center justify-center rounded-2xl p-6 text-center">
+                <div class="mb-2 flex w-full items-center justify-between">
+                  <span class="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-100/50">Radial trust score</span>
+                  <span class="star-accent text-sm" aria-hidden="true">✦</span>
+                </div>
+                <div class="score-ring-wrap relative my-2">
+                  <svg class="h-full w-full -rotate-90" viewBox="0 0 120 120" role="img" aria-labelledby="score-ring-title score-ring-desc">
+                    <title id="score-ring-title">Trust score</title>
+                    <desc id="score-ring-desc">Audit score out of 100.</desc>
+                    <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(167,243,208,.09)" stroke-width="7"></circle>
+                    <circle id="score-ring" class="is-safe" cx="60" cy="60" r="50" fill="none" stroke="#34d399" stroke-width="7" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="0"></circle>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center">
+                    <strong id="trust-score-value" class="trust-score-value font-extrabold tracking-tight text-white">100</strong>
+                    <span class="mt-1 text-[10px] font-semibold uppercase tracking-[.15em] text-emerald-100/45">out of 100</span>
+                  </div>
+                </div>
+                <div class="mt-1 flex items-center gap-2 text-xs text-emerald-100/55">
+                  Status:
+                  <span id="trust-status-badge" class="trust-status-pill px-3 py-1 text-[10px] font-bold tracking-wide">PASS</span>
+                </div>
+              </article>
+
+              <div class="grid grid-cols-1 gap-5">
+                <article class="glass-soft rounded-2xl p-5">
+                  <div class="flex items-center justify-between gap-4">
+                    <div class="min-w-0">
+                      <p class="text-[10px] font-bold uppercase tracking-[.17em] text-emerald-100/45">Audited agent</p>
+                      <h2 id="audited-brand" class="mt-2 text-base font-bold leading-6 text-white">AgentShield — Open Agentic Web Trust &amp; Conformance Auditor</h2>
+                      <p id="audited-network" class="mt-2 font-mono-ui text-xs text-emerald-300">agent_shield</p>
+                    </div>
+                    <div class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-300/15 bg-emerald-400/10 text-xl text-emerald-200 sm:flex" aria-hidden="true">⌘</div>
+                  </div>
+                  <p id="audited-target" class="mt-3 break-all font-mono-ui text-[10px] text-emerald-50/35">Target: awaiting audit</p>
+                </article>
+
+                <article class="glass-soft rounded-2xl p-5">
+                  <div class="mb-3 flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-white">Security findings</h2>
+                    <span class="font-mono-ui text-[9px] uppercase tracking-[.15em] text-emerald-100/35">Section 5 · scan</span>
+                  </div>
+                  <div id="audit-results-panel" aria-live="polite">
+                    <ul id="security-findings-list" class="space-y-2">
+                      <li class="rounded-xl border border-emerald-300/10 bg-emerald-400/[.06] p-3 text-xs text-emerald-100/65">No findings detected by the configured checks.</li>
+                    </ul>
+                  </div>
+                </article>
+              </div>
+            </div>
+
+            <article class="glass overflow-hidden rounded-2xl">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100/[.07] px-5 py-4">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-300/65">Mission control</p>
+                  <h2 class="mt-1 text-base font-bold text-white">Agent Topology</h2>
+                </div>
+                <span id="topology-network-status" class="font-mono-ui text-[9px] text-emerald-100/40">Awaiting audit data</span>
+              </div>
+              <div class="topology-layout">
+                <div class="topology-scroll p-3 sm:p-5">
+                  <svg id="topology-svg" viewBox="0 0 1000 360" role="img" aria-label="Agent delegation graph generated from the latest audit report">
+                    <defs>
+                      <marker id="arrow-agent" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#6ee7b7"></path>
+                      </marker>
+                      <marker id="arrow-cycle" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                        <path d="M0,0 L0,6 L7,3 z" fill="#fb7185"></path>
+                      </marker>
+                    </defs>
+                    <g id="topology-edges"></g>
+                    <g id="topology-nodes"></g>
+                  </svg>
+                  <div class="sr-only" aria-hidden="true">
+                    <span id="topology-front"></span>
+                    <span id="topology-auditor"></span>
+                    <span id="topology-analyst"></span>
+                  </div>
+                  <p id="topology-peers" class="mt-3 break-all font-mono-ui text-[9px] text-emerald-100/45">Allowed peers: not yet inspected</p>
+                  <ul id="topology-cycle-list" class="mt-2 space-y-1 font-mono-ui text-[9px]"></ul>
+                </div>
+                <aside class="event-stream-panel border-t border-emerald-100/[.07] bg-black/10 p-4">
+                  <div class="mb-3 flex items-center justify-between">
+                    <h3 class="text-xs font-bold text-emerald-50/80">Event Stream</h3>
+                    <span class="relative flex h-2 w-2">
+                      <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-300 opacity-40"></span>
+                      <span class="relative inline-flex h-2 w-2 rounded-full bg-emerald-400"></span>
+                    </span>
+                  </div>
+                  <ol id="event-stream-log" aria-live="polite" class="max-h-56 space-y-2 overflow-auto font-mono-ui text-[9px] text-emerald-100/55">
+                    <li class="event-row pl-2"><time>--:--:--</time> · awaiting browser audit</li>
+                  </ol>
+                </aside>
+              </div>
+            </article>
+          </section>
+
+          <section id="panel-shopping" class="tab-panel" role="tabpanel" aria-labelledby="tab-shopping" hidden>
+            <article class="glass rounded-2xl p-6 sm:p-8">
+              <p class="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300/65">Consumer demo · local simulation</p>
+              <h2 class="mt-2 text-2xl font-extrabold text-white">Multi-Vendor Agent Checkout Guard</h2>
+              <p class="mt-3 max-w-2xl text-sm leading-6 text-emerald-50/55">Compare three synthetic agentic stores. One demo store is marked verified; two rogue checkout fixtures attempt hidden surcharge injection and API key / sly_data exfiltration. No external vendors are contacted.</p>
+              <button id="btn-compare-vendors" type="button" class="mint-button mt-6 rounded-full px-5 py-3 text-xs font-extrabold transition focus:outline-none focus:ring-2 focus:ring-emerald-200/70">Compare 3 Agentic Vendors</button>
+              <div id="vendor-results" aria-live="polite" class="mt-5 grid grid-cols-1 gap-3 md:grid-cols-3">
+                <p class="md:col-span-3 rounded-xl border border-emerald-100/[.08] bg-black/15 p-4 text-xs text-emerald-50/40">Run the comparison to see the verified demo vendor and two blocked rogue fixtures.</p>
+              </div>
+              <p id="vendor-recommendation" class="mt-4 hidden rounded-xl border border-emerald-300/15 bg-emerald-400/[.06] p-4 text-sm font-semibold text-emerald-200"></p>
+            </article>
+          </section>
+
+          <section id="panel-receipts" class="tab-panel space-y-5" role="tabpanel" aria-labelledby="tab-receipts" hidden>
+            <article class="glass rounded-2xl p-6">
+              <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300/65">Section 7 · manifest pinning</p>
+                  <h2 class="mt-2 text-xl font-extrabold text-white">Cryptographic Receipt Vault</h2>
+                  <p class="mt-2 text-xs leading-5 text-emerald-50/50">Live receipts bind SHA-256 manifest and network pins to an ephemeral ECDSA-P256 signature.</p>
+                </div>
+                <button id="btn-tamper-receipt" type="button" class="crimson-button rounded-full px-4 py-2.5 text-[10px] font-bold transition focus:outline-none focus:ring-2 focus:ring-rose-300/50">Simulate Post-Consent Tampering</button>
+              </div>
+              <pre id="vault-receipt-json" class="mt-5 max-h-80 min-h-28 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-emerald-100/[.08] bg-[#030807]/80 p-4 font-mono-ui text-[10px] leading-5 text-emerald-100/65">Run an audit or demo to create a signed Trust Receipt.</pre>
+            </article>
+            <article class="glass-soft rounded-2xl p-6">
+              <h3 class="text-sm font-bold text-white">Receipt verifier</h3>
+              <label for="receipt-verify-input" class="mb-2 mt-4 block text-[10px] font-semibold uppercase tracking-[.12em] text-emerald-100/45">Trust Receipt JSON</label>
+              <textarea id="receipt-verify-input" rows="7" spellcheck="false" placeholder="Copy a receipt into this field or tamper with the current one." class="w-full rounded-xl border border-emerald-100/[.1] bg-[#030807]/80 p-4 font-mono-ui text-[10px] leading-5 text-emerald-100/75 outline-none focus:border-emerald-300/30 focus:ring-2 focus:ring-emerald-300/10"></textarea>
+              <button id="btn-verify-receipt" type="button" class="dark-button mt-3 rounded-full px-4 py-2.5 text-[10px] font-bold transition focus:outline-none focus:ring-2 focus:ring-emerald-300/40">Verify receipt</button>
+              <pre id="verify-output" aria-live="polite" class="mt-4 min-h-16 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-emerald-100/[.07] bg-black/20 p-4 font-mono-ui text-[10px] text-emerald-100/60">Verification results appear here.</pre>
+            </article>
+          </section>
+
+          <section id="panel-sdk" class="tab-panel" role="tabpanel" aria-labelledby="tab-sdk" hidden>
+            <article class="glass rounded-2xl p-6 sm:p-8">
+              <p class="text-[10px] font-bold uppercase tracking-[.2em] text-emerald-300/65">Zero-dependency browser SDK</p>
+              <h2 class="mt-2 text-2xl font-extrabold text-white">Developer SDK <span class="font-mono-ui text-emerald-300">shield-core.js</span></h2>
+              <p class="mt-3 text-sm leading-6 text-emerald-50/55">Import the reusable core directly. It uses native browser fetch and Web Crypto for conformance audits and trust receipts.</p>
+              <pre id="sdk-snippet" class="mt-6 overflow-auto rounded-xl border border-emerald-100/[.08] bg-[#030807]/80 p-5 font-mono-ui text-xs leading-7 text-emerald-100/80"><code>import { AgentShieldCore } from "./shield-core.js";
+const report = await AgentShieldCore.auditSite("https://example.org");
+console.log(report.status, report.score);</code></pre>
+              <div class="mt-4 flex flex-wrap items-center gap-3">
+                <button id="btn-copy-sdk-snippet" type="button" class="mint-button rounded-full px-4 py-2.5 text-[10px] font-extrabold transition focus:outline-none focus:ring-2 focus:ring-emerald-200/70">Copy SDK snippet</button>
+                <span id="sdk-copy-status" role="status" class="font-mono-ui text-[10px] text-emerald-100/45"></span>
+              </div>
+            </article>
+          </section>
+        </section>
+
+        <aside class="glass assistant-slot rounded-2xl p-4 sm:p-5 xl:sticky xl:top-5">
+          <div class="mb-4 flex items-start justify-between gap-3">
+            <div>
+              <p class="text-[10px] font-bold uppercase tracking-[.18em] text-emerald-300/65">Agent network · 3 agents</p>
+              <h2 class="mt-1 text-lg font-extrabold text-white">AgentShield Assistant</h2>
+            </div>
+            <span class="rounded-full border border-emerald-300/15 bg-emerald-400/[.07] px-2.5 py-1 font-mono-ui text-[8px] text-emerald-200/70">BROWSER LOCAL</span>
+          </div>
+          <p id="assistant-status" role="status" class="mb-4 rounded-lg border border-emerald-100/[.07] bg-black/15 px-3 py-2 font-mono-ui text-[9px] text-emerald-100/50">Connecting to the local agent network…</p>
+          <div id="agent-app" class="min-h-[520px] rounded-xl border border-emerald-100/[.07] bg-[#030807]/55 p-3">
+            <div data-ns-slot="header"></div>
+            <div class="my-3 flex flex-wrap items-center justify-between gap-3">
+              <div data-ns-slot="agents"></div>
+              <details class="rounded-lg border border-emerald-100/10 px-3 py-2 text-[10px]">
+                <summary class="cursor-pointer text-emerald-100/70">⚙ Model settings</summary>
+                <div data-ns-slot="settings" class="mt-3"></div>
+              </details>
+            </div>
+            <div data-ns-slot="chat"></div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <footer class="relative z-10 mx-auto max-w-[1500px] border-t border-emerald-100/[.07] px-5 py-6 text-center font-mono-ui text-[9px] text-emerald-100/30">
+      AGENTSHIELD · OPEN AGENTIC WEB TRUST OPERATIONS · MVP PROFILE 0.3
+    </footer>
+    <script type="module" src="./site.js"></script>
+  </body>
+</html>

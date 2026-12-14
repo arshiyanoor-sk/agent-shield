@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "networks": {
+    "agent_shield": {
+      "runglab_trust_peer": "https://agentic.runglab.dev/runglab_trust_peer"
+    }
+  }
+}

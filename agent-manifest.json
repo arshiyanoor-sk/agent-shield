@@ -1,0 +1,78 @@
+{
+  "brand": "AgentShield — Open Agentic Web Trust & Conformance Auditor",
+  "networks": [
+    {
+      "name": "agent_shield",
+      "front_man": "shield_frontman",
+      "hocon": "./agent_shield.network.json",
+      "description": "Audit agentic websites for declared conformance, adversarial trust behavior, and trust receipts.",
+      "tags": [
+        "agentified-website"
+      ],
+      "sample_queries": [
+        "Audit an agentic website for specification conformance.",
+        "Run the adversarial trust demo against the configured site.",
+        "Verify a trust receipt."
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [
+    "https://agentic.runglab.dev"
+  ],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Calls only the configured RungLab Trust Peer network, after visitor consent, plus page-local actions."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "agent_shield",
+    "front_man": "shield_frontman",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#17324d"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "agent_shield",
+        "front_man": "shield_frontman",
+        "aliases": [
+          "agent_shield",
+          "shield_frontman"
+        ],
+        "url": "agent_shield"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "audit_agent_site",
+      "run_adversarial_demo",
+      "verify_trust_receipt"
+    ]
+  }
+}

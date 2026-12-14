@@ -1,0 +1,10 @@
+{
+  "networks": [
+    {
+      "name": "agent_shield"
+    }
+  ],
+  "actions": {
+    "version": 1
+  }
+}
